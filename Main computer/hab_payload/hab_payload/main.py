@@ -131,7 +131,7 @@ def main():
             log.error(f"[TX #{packet_id}] Invalid radio packet: {e}")
         else:
             sd.write_radio_packet(radio_line)
-            ok = lora.send(tx_str)
+            ok = lora.send_line(radio_line)
             if ok:
                 log.info(f"[TX #{packet_id}] {tx_str}")
             else:

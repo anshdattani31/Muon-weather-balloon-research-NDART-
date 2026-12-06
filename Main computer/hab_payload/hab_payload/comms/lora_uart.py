@@ -27,14 +27,6 @@ from utils.packet import encode_lora_line
 log = logging.getLogger(__name__)
 
 
-def _nmea_checksum(sentence: str) -> str:
-    """XOR checksum of all characters between (not including) HAB and *."""
-    cs = 0
-    for ch in sentence:
-        cs ^= ord(ch)
-    return f"{cs:02X}"
-
-
 class LoRaTransmitter:
 
     def __init__(self, port: str = "/dev/ttyUSB1", baudrate: int = 115200,
@@ -53,20 +45,21 @@ class LoRaTransmitter:
             log.error(f"LoRa UART open failed ({port}): {e} — TX will be skipped")
 
     def send(self, packet_string: str) -> bool:
-        """
-        Send a pre-formatted packet string to the ESP32.
+        """Encode text and send it to the ESP32. Return whether it ACKed."""
+        try:
+            payload = encode_lora_line(packet_string)
+        except ValueError as e:
+            log.error(f"Invalid LoRa packet: {e}")
+            return False
+        return self.send_line(payload)
 
-        Args:
-            packet_string: The full LoRa packet string (no trailing newline needed).
-        Returns:
-            True if ESP32 ACKed, False otherwise.
-        """
+    def send_line(self, payload: bytes) -> bool:
+        """Send the UART line returned by encode_lora_line and wait for an ACK."""
         if self._serial is None or not self._serial.is_open:
             log.warning("LoRa serial not open — skipping TX")
             return False
 
         try:
-            payload = encode_lora_line(packet_string)
             self._serial.write(payload)
             self._serial.flush()
 
@@ -83,9 +76,6 @@ class LoRaTransmitter:
             log.warning("LoRa ACK timeout — packet may not have been transmitted")
             return False
 
-        except ValueError as e:
-            log.error(f"Invalid LoRa packet: {e}")
-            return False
         except serial.SerialException as e:
             log.error(f"LoRa serial write error: {e}")
             return False
