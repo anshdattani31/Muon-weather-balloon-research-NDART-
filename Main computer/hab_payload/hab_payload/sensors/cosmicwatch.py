@@ -4,11 +4,9 @@ sensors/cosmicwatch.py
 Reads event lines from the CosmicWatch v3X (Raspberry Pi Pico-based) detector
 over its USB-serial port.
 
-CosmicWatch v3X default serial output format (one line per detected event):
-    <event_id>, <ADC_value>, <SiPM_temp_C>, <deadtime_us>, <unix_time_ms>
-
-Example line:
-    42, 2891, 24.3, 1200, 1718000123456
+CosmicWatch v3X event rows are tab-separated: event ID, timestamp, flag,
+12-bit ADC value, and additional measurements. The original payload's
+comma-separated event ID and ADC format is also supported.
 
 This driver:
   - Reads all lines accumulated since the last call in a background thread
@@ -21,7 +19,6 @@ Install:
 
 import logging
 import threading
-import time
 import serial
 
 log = logging.getLogger(__name__)
@@ -33,7 +30,7 @@ class CosmicWatchSensor:
     Designed for the v3X USB-serial output format.
     """
 
-    def __init__(self, port: str = "/dev/ttyUSB0", baudrate: int = 9600,
+    def __init__(self, port: str = "/dev/ttyACM0", baudrate: int = 115200,
                  read_timeout: float = 1.0):
         self.port    = port
         self.baudrate = baudrate
@@ -62,7 +59,7 @@ class CosmicWatchSensor:
             self._thread.start()
             log.info(f"CosmicWatch reader started on {self.port}")
         except Exception as e:
-            log.error(f"CosmicWatch UART open failed ({self.port}): {e} — simulation mode")
+            log.error(f"CosmicWatch UART open failed ({self.port}): {e}")
             self._running = False
 
     def _reader_loop(self):
@@ -71,27 +68,42 @@ class CosmicWatchSensor:
         shared counter.  Non-event lines (headers, blank lines) are silently
         skipped.
         """
+        pending = b""
+        discard = False
         while self._running:
             try:
-                raw = self._serial.readline()
+                raw = self._serial.readline(512)
                 if not raw:
                     continue
-                line = raw.decode("ascii", errors="replace").strip()
+                pending += raw
+                discard = discard or len(pending) > 512
+                if not raw.endswith(b"\n"):
+                    if discard:
+                        pending = b""
+                    continue
+                line = pending.decode("ascii", errors="replace").rstrip("\r\n")
+                pending = b""
+                if discard:
+                    discard = False
+                    continue
                 if not line or line.startswith("#"):
                     continue  # header / comment lines
 
-                parts = [p.strip() for p in line.split(",")]
-                if len(parts) < 2:
-                    continue
-
                 try:
-                    event_id = int(parts[0])
-                    adc_val  = int(parts[1])
+                    if "\t" in line:
+                        event, timestamp, flag, adc, *_ = line.split("\t")
+                        float(timestamp)
+                        if flag.strip() not in {"0", "1"}:
+                            continue
+                    else:
+                        event, adc, *_ = line.split(",")
+                    event_id = int(event)
+                    adc_val = int(adc)
                 except ValueError:
                     log.debug(f"CW non-data line: {line}")
                     continue
 
-                # Guard against duplicate event IDs if Pico resets mid-flight
+                # Ignore consecutive duplicate events.
                 if event_id == self._last_event_id:
                     continue
                 self._last_event_id = event_id
@@ -102,9 +114,7 @@ class CosmicWatchSensor:
 
             except serial.SerialException as e:
                 log.error(f"CosmicWatch serial error: {e}")
-                time.sleep(1.0)
-            except Exception as e:
-                log.debug(f"CosmicWatch parse exception: {e}")
+                self._running = False
 
     # ── Public API ─────────────────────────────────────────────────────────────
 
@@ -114,7 +124,7 @@ class CosmicWatchSensor:
 
         Returns:
             dict:
-              count     – number of coincidence events since last call
+              count     – number of detector events since last call
               adc_avg   – mean ADC value of those events (proxy for energy)
               valid     – True if reading from real hardware
         """
@@ -127,17 +137,7 @@ class CosmicWatchSensor:
                 self._adc_sum = 0
             return {"count": count, "adc_avg": adc_avg, "valid": True}
 
-        # Simulation: Poisson-ish muon rate.
-        # Surface rate ≈ 1 count/cm²/min.  Scintillator ~5×5 cm = 25 cm²
-        # → ~4 counts/10s at surface; rises with altitude (≈×4–8 at 30 km).
-        import random
-        count = int(random.gauss(6, 2))
-        count = max(0, count)
-        return {
-            "count":   count,
-            "adc_avg": round(random.gauss(2900, 200), 1),
-            "valid":   False,
-        }
+        return {"count": None, "adc_avg": None, "valid": False}
 
     def close(self):
         self._running = False

@@ -31,8 +31,8 @@ CONFIG = {
 
     # ── CosmicWatch v3X (connects via USB-serial from the Pico's USB port) ───
     "cosmicwatch": {
-        "port": "/dev/ttyUSB0",
-        "baudrate": 9600,
+        "port": "/dev/ttyACM0",
+        "baudrate": 115200,
         # How long to wait for a line from the Pico before giving up
         "read_timeout_s": 1.0,
     },

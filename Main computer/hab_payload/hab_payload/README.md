@@ -49,7 +49,7 @@
 
 ### CosmicWatch v3X → Raspberry Pi (USB)
 - Plug the Pico's USB cable directly into a Pi USB port.
-- It appears as `/dev/ttyUSB0` (or `/dev/ttyACM0` depending on the Pico firmware).
+- It appears as `/dev/ttyACM0` by default (the exact device depends on the Pi).
 - Check with: `ls /dev/tty*` before and after plugging in.
 - Update `config.py → cosmicwatch → port` accordingly.
 
@@ -184,23 +184,23 @@ simulation/fallback data is substituted.
 
 ## CosmicWatch Serial Protocol
 
-The v3X Pico outputs one line per coincidence event:
-```
-<event_id>, <ADC_value>, <SiPM_temp_C>, <deadtime_us>, <unix_time_ms>
-```
-`cosmicwatch.py` counts all events received between transmissions and reports
-the count + mean ADC per 10-second window. The ADC value is proportional to
-the energy deposited in the scintillator — useful as a basic energy proxy for
-your altitude-dependent comparison analysis.
+Each CosmicWatch v3X event is a tab-separated line beginning with event ID,
+timestamp, flag, and 12-bit ADC value. The Pi reads the Pico at 115200 baud
+and summarizes the event count and mean ADC each transmission interval. The
+older comma-separated event ID and ADC input is also supported.
 
----
+## Latest radio packet
+
+The Pi replaces `latest_radio.txt` in the CSV log directory each interval.
+The file holds one checksum-protected `HAB` ASCII packet with a newline.
+The Pi sends the same line over USB serial to the Heltec, which forwards the
+payload over LoRa. The limit is 255 payload bytes plus the UART newline.
 
 ## Simulation Mode
 
-If a sensor or port is unavailable (sensor not connected, wrong `/dev/tty*`),
-each driver automatically falls back to mathematically plausible simulated
-data and marks `valid = False` in the CSV. This lets you develop and test the
-full stack on a desk without physical hardware.
+BMP280 and GPS drivers can substitute fallback data when unavailable.
+When CosmicWatch is unavailable, its count and ADC are blank in the CSV
+with `cw_valid=False` and appear as `?` in the radio packet.
 
 ---
 
