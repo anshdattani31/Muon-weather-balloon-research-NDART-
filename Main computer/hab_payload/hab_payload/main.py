@@ -9,7 +9,7 @@ All transmitted packets are also written to the onboard SD card as a CSV backup.
 Hardware wiring assumptions:
   BMP280  → I2C (SDA=GPIO2, SCL=GPIO3) or SPI — configure in config.py
   GPS     → UART1 (/dev/ttyAMA0 or /dev/serial0) at 9600 baud
-  CosmicWatch → UART0 (/dev/ttyUSB0) at 9600 baud (USB-serial from Pico)
+  CosmicWatch → USB serial (/dev/ttyACM0) at 115200 baud
   LoRa ESP32  → UART (/dev/ttyUSB1) at 115200 baud
   SD card     → Mounted at /mnt/sdcard  (or /media/pi/sdcard — set in config.py)
 
@@ -22,6 +22,7 @@ import logging
 import signal
 import sys
 from datetime import datetime
+from pathlib import Path
 
 from config import CONFIG
 from sensors.bmp280_sensor import BMP280Sensor
@@ -29,7 +30,7 @@ from sensors.gps_sensor import GPSSensor
 from sensors.cosmicwatch import CosmicWatchSensor
 from comms.lora_uart import LoRaTransmitter
 from storage.sd_logger import SDLogger
-from utils.packet import build_packet, packet_to_csv_row
+from utils.packet import build_packet, encode_lora_line, packet_to_csv_row
 
 # ── Logging setup ──────────────────────────────────────────────────────────────
 logging.basicConfig(
@@ -37,7 +38,7 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
     handlers=[
         logging.StreamHandler(sys.stdout),
-        logging.FileHandler("/home/pi/hab_payload.log"),
+        logging.FileHandler(Path.home() / "hab_payload.log"),
     ],
 )
 log = logging.getLogger("main")
@@ -80,12 +81,14 @@ def main():
     cw = CosmicWatchSensor(
         port=CONFIG["cosmicwatch"]["port"],
         baudrate=CONFIG["cosmicwatch"]["baudrate"],
+        read_timeout=CONFIG["cosmicwatch"]["read_timeout_s"],
     )
 
     # ── Initialise comms / storage ─────────────────────────────────────────────
     lora = LoRaTransmitter(
         port=CONFIG["lora"]["port"],
         baudrate=CONFIG["lora"]["baudrate"],
+        ack_timeout=CONFIG["lora"]["ack_timeout_s"],
     )
     sd = SDLogger(
         mount_path=CONFIG["sd"]["mount_path"],
@@ -122,11 +125,17 @@ def main():
 
         # ── Transmit via LoRa ──────────────────────────────────────────────────
         tx_str = packet["lora_string"]
-        ok = lora.send(tx_str)
-        if ok:
-            log.info(f"[TX #{packet_id}] {tx_str}")
+        try:
+            radio_line = encode_lora_line(tx_str)
+        except ValueError as e:
+            log.error(f"[TX #{packet_id}] Invalid radio packet: {e}")
         else:
-            log.warning(f"[TX #{packet_id}] LoRa send FAILED — data saved to SD only")
+            sd.write_radio_packet(radio_line)
+            ok = lora.send(tx_str)
+            if ok:
+                log.info(f"[TX #{packet_id}] {tx_str}")
+            else:
+                log.warning(f"[TX #{packet_id}] LoRa send failed")
 
         # ── Write backup to SD ─────────────────────────────────────────────────
         sd.write_row(packet_to_csv_row(packet))

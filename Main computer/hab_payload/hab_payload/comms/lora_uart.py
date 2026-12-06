@@ -22,6 +22,8 @@ import logging
 import time
 import serial
 
+from utils.packet import encode_lora_line
+
 log = logging.getLogger(__name__)
 
 
@@ -64,7 +66,7 @@ class LoRaTransmitter:
             return False
 
         try:
-            payload = (packet_string.strip() + "\n").encode("ascii")
+            payload = encode_lora_line(packet_string)
             self._serial.write(payload)
             self._serial.flush()
 
@@ -81,6 +83,9 @@ class LoRaTransmitter:
             log.warning("LoRa ACK timeout — packet may not have been transmitted")
             return False
 
+        except ValueError as e:
+            log.error(f"Invalid LoRa packet: {e}")
+            return False
         except serial.SerialException as e:
             log.error(f"LoRa serial write error: {e}")
             return False

@@ -18,6 +18,8 @@ import logging
 import os
 import time
 from datetime import datetime
+from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 log = logging.getLogger(__name__)
 
@@ -38,6 +40,7 @@ class SDLogger:
         self._writer = None
 
         path = self._resolve_path(mount_path)
+        self._radio_path = Path(path) / "latest_radio.txt"
         timestamp = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
         filepath  = os.path.join(path, f"{filename_prefix}_{timestamp}.csv")
 
@@ -69,6 +72,22 @@ class SDLogger:
             self._file.flush()
         except Exception as e:
             log.error(f"SD write error: {e}")
+
+    def write_radio_packet(self, line: bytes):
+        """Replace the latest packet file with one complete UART line."""
+        temporary_path = None
+        try:
+            with NamedTemporaryFile(dir=self._radio_path.parent, delete=False) as handle:
+                temporary_path = Path(handle.name)
+                handle.write(line)
+            temporary_path.replace(self._radio_path)
+        except OSError as e:
+            log.error(f"Could not save {self._radio_path}: {e}")
+            if temporary_path is not None:
+                try:
+                    temporary_path.unlink(missing_ok=True)
+                except OSError as cleanup_error:
+                    log.warning(f"Could not remove {temporary_path}: {cleanup_error}")
 
     def close(self):
         if self._file and not self._file.closed:

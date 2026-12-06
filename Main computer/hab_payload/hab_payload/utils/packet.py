@@ -14,6 +14,18 @@ Checksum: XOR of all bytes in the data portion (between HAB, and *)
 
 from datetime import datetime
 
+LORA_MAX_PAYLOAD_BYTES = 255
+
+
+def encode_lora_line(packet_string: str) -> bytes:
+    """Encode one ASCII payload and add the UART line terminator."""
+    payload = packet_string.strip().encode("ascii")
+    if not payload or b"\r" in payload or b"\n" in payload:
+        raise ValueError("LoRa payload must be a single nonempty line")
+    if len(payload) > LORA_MAX_PAYLOAD_BYTES:
+        raise ValueError(f"LoRa payload exceeds {LORA_MAX_PAYLOAD_BYTES} bytes")
+    return payload + b"\n"
+
 
 def _xor_checksum(s: str) -> str:
     cs = 0
@@ -49,6 +61,8 @@ def build_packet(
     """
     utc_str = timestamp.strftime("%H%M%S")  # HHMMSS — short for LoRa bandwidth
 
+    muon_count = muon.get("count", 0)
+
     # Build the data portion of the LoRa string (no prefix/checksum yet)
     data = ",".join([
         str(packet_id),
@@ -62,7 +76,7 @@ def build_packet(
         _fmt(gps.get("speed_kmh"),    ".1f"),
         str(gps.get("satellites", 0)),
         str(gps.get("fix", 0)),
-        str(muon.get("count", 0)),
+        "?" if muon_count is None else str(muon_count),
         _fmt(muon.get("adc_avg"),     ".0f"),
         str(window_s),
     ])
