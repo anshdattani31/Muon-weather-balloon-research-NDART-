@@ -1,0 +1,46 @@
+# Welcome to the CosmicWatchDAQ (Version: v3X.28)
+# (0ms) Initializing LEDs pins ... 
+# (0ms) Initializing ADCs ...
+# (1ms) Initializing OLED screen ... 
+# (13ms) Initializing OLED screen ... complete.  OLED ID = 0x3C
+# (25ms) Displaying OLED Logo ... complete
+# (1237ms) Initializing BMP280 temperature/pressure sensor. -> BMP280 chip ID = 0x58 (attempt 1)
+# (1238ms) Setting up BMP280 temperature (27.08 C)/pressure sensor (99159.00 Pa)
+# (1339ms) Checking available MPU6050 Accelerometer. -> MPU-6050 ID = 0x68
+# (1339ms) Initializing the MPU6050 accelerometer
+# Welcome to the CosmicWatchDAQ (Version: v3X.28)
+# (3001ms) Detected physical microSD card
+# (3001ms) Initializing microSD card communication
+# (3043ms) Mounting microSD card
+# (3065ms) Initializing microSD card config.txt.
+#    Detector Name set to: AxLab
+#    Trigger voltage [mV] set to: 80.00 mV
+#    LED_BRIGHTNESS set to: 10%
+#    Use LEDs set to: true
+#    Use OLED set to: true
+#    Use BMP280 set to: true
+#    Use MPU6050 set to: true
+#    Use Buzzer set to: false
+#    Use REALTIME GAIN CORRECTION set to: true
+# (3074ms) Saving data to MicroSD card file name: AxLab_M_004.txt
+# (3074ms) Initializing trigger GPIO/PWM + calibration
+# (3345ms) Threshold fit: V_meas_mV = 1551.900959 * duty + 2.601296   (R^2=0.9999, N=82)
+# Scanning I2C ...
+#  -- Device ACK at 0x3C  (OLED display found: SSD1306)
+#  -- Device ACK at 0x68  (Accel/Gyro found: MPU6050 IMU)
+#  -- Device ACK at 0x76  (Temp/Pressure sensor found: BMP280/BME280 )
+# (4237ms) Verifying length of DetectorName < 20 chars
+# (4237ms) Total space: 6680 kB, Used: 2064 kB, Free: 4616 kB
+# (4238ms) Trigger Threshold (Measured, Expected) : (86.11 mV, 80.00 mV) 
+# (4248ms) Checking: HV to SiPM voltage: 28.73 V (2037.40 LSB)
+# (4258ms) Checking: Signal line voltage: 1821.69 mV
+# ⚠ WARNING: Coincidence detector NOT found.
+# (4262ms) Measuring ADC0 baseline: 2273.93 LSB ± 0.86 LSB
+# (4262ms) Launching CosmicWatch v3X.28 Detector! 
+##########################################################################################################################################
+#                                             CosmicWatch: The Desktop Muon Detector v3X.28
+#                                                  Questions? spencer.axani@gmail.com
+#                                                          Detector Name: AxLab                                                            
+# Event  Timestamp[s]  Flag  ADC[12b]  SiPM[mV]  Deadtime[s]  Temp[C]  Press[Pa]  Accel(X:Y:Z)[g]  Gyro(X:Y:Z)[deg/sec]
+##########################################################################################################################################
+1	20.504361	0	3817	2688.5	0.000373	26.5	99153	-0.844:1.037:0.299	19.6:-30.3:107.9
